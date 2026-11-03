@@ -223,6 +223,38 @@ class JournalPatchTest < ActiveSupport::TestCase
     assert_equal @admin_user.id, issue.reload.assigned_to_id
   end
 
+  def test_expired_customer_assignment_on_reopened_issue_is_reassigned
+    customer = customer_user
+    issue = issue_assigned_to(customer)
+    issue.update_column(:closed_on, 10.days.ago)
+    expire_issue(issue)
+
+    CustomerIssueDueDateReassignment.call
+
+    assert_equal @admin_user.id, issue.reload.assigned_to_id
+  end
+
+  def test_expired_customer_assignment_on_closed_issue_is_not_reassigned
+    customer = customer_user
+    issue = issue_assigned_to(customer)
+    issue.update_columns(:status_id => IssueStatus.where(:is_closed => true).first.id, :closed_on => Time.current)
+    expire_issue(issue)
+
+    CustomerIssueDueDateReassignment.call
+
+    assert_equal customer.id, issue.reload.assigned_to_id
+  end
+
+  def test_customer_assignment_due_today_is_not_reassigned
+    customer = customer_user
+    issue = issue_assigned_to(customer)
+    issue.update_column(:due_date, Date.current)
+
+    CustomerIssueDueDateReassignment.call
+
+    assert_equal customer.id, issue.reload.assigned_to_id
+  end
+
   def test_customer_assignment_without_due_date_is_not_reassigned
     customer = customer_user
     issue = issue_assigned_to(customer)
