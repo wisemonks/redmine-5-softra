@@ -54,7 +54,7 @@ set :rbenv_prefix, rbenv_prefix.join(' ')
 
 # Configure 'whenever'
 # Whenever config
-set :whenever_environment, fetch(:stage)
+set :whenever_environment, fetch(:rails_env)
 set :whenever_identifier, "#{fetch(:application)}_#{fetch(:stage)}"
 set :whenever_variables, -> do
   "'environment=#{fetch :whenever_environment}" \
