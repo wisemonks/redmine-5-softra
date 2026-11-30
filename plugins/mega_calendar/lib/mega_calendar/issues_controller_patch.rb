@@ -10,31 +10,13 @@ module MegaCalendar
         def create
           original_create
 
-          unless @issue.id.blank?
-            if !params[:issue][:start_date].blank? && !params[:issue][:due_date].blank? && !params[:issue][:time_begin].blank? && !params[:issue][:time_end].blank?
-              tbegin = params[:issue][:start_date] + ' ' + params[:issue][:time_begin]
-              tend = params[:issue][:due_date] + ' ' + params[:issue][:time_end]
-              TicketTime.create({:issue_id => @issue.id, :time_begin => tbegin, :time_end => tend}) rescue nil
-            end
-          end
+          save_ticket_time(@issue) unless @issue.id.blank?
         end
     
         def update
           return unless update_issue_from_params
           # custom code
-          unless @issue.id.blank?
-            if !params[:issue][:start_date].blank? && !params[:issue][:due_date].blank? && !params[:issue][:time_begin].blank? && !params[:issue][:time_end].blank?
-              tbegin = params[:issue][:start_date] + ' ' + params[:issue][:time_begin]
-              tend = params[:issue][:due_date] + ' ' + params[:issue][:time_end]
-              tt = TicketTime.where({:issue_id => @issue.id}).first rescue nil
-              if tt.blank?
-                tt = TicketTime.new({:issue_id => @issue.id})
-              end
-              tt.time_begin = tbegin
-              tt.time_end = tend
-              tt.save
-            end
-          end
+          save_ticket_time(@issue) unless @issue.id.blank?
           # End of custom code
 
           attachments = params[:attachments] || params.dig(:issue, :uploads)
@@ -82,6 +64,22 @@ module MegaCalendar
           end
         end
     
+        private
+
+        def save_ticket_time(issue)
+          issue_params = params[:issue]
+          return if issue_params.blank?
+
+          ticket_time = TicketTime.where(:issue_id => issue.id).first_or_initialize
+          if issue_params[:start_date].present?
+            ticket_time.time_begin = issue_params[:time_begin].present? ? "#{issue_params[:start_date]} #{issue_params[:time_begin]}" : nil
+          end
+          if issue_params[:due_date].present?
+            ticket_time.time_end = issue_params[:time_end].present? ? "#{issue_params[:due_date]} #{issue_params[:time_end]}" : nil
+          end
+          ticket_time.save!
+        end
+
         def update_notes_with_pricing
           if params["issue"].present? && params["issue"]["add_pricing"].present? && params["issue"]["add_pricing"].to_i == 1
             if params["issue"]["project_id"].present?

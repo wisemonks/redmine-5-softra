@@ -73,7 +73,7 @@
   end
   unless @issue.disabled_core_fields.include?('due_date')
     if !tt.blank? && !tt.time_end.blank?
-      rows.right l(:field_due_date), format_date(@issue.due_date).to_s +  (!tt.blank? && !tt.time_begin.blank? ? tt.time_end.strftime(' %H:%M') : ''), :class => 'due-date'
+      rows.right l(:field_due_date), format_date(@issue.due_date).to_s + tt.time_end.strftime(' %H:%M'), :class => 'due-date'
     else
       rows.right l(:field_due_date), format_date(@issue.due_date), :class => 'due-date'
     end
