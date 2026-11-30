@@ -255,6 +255,43 @@ class JournalPatchTest < ActiveSupport::TestCase
     assert_equal customer.id, issue.reload.assigned_to_id
   end
 
+  def test_customer_assignment_with_expired_time_today_is_reassigned
+    travel_to Time.zone.local(2026, 11, 30, 14, 0) do
+      customer = customer_user
+      issue = issue_assigned_to(customer)
+      issue.update_column(:due_date, Date.current)
+      TicketTime.create!(:issue_id => issue.id, :time_begin => 1.hour.ago, :time_end => 10.minutes.ago)
+
+      CustomerIssueDueDateReassignment.call
+
+      assert_equal @admin_user.id, issue.reload.assigned_to_id
+    end
+  end
+
+  def test_customer_assignment_with_future_time_today_is_not_reassigned
+    travel_to Time.zone.local(2026, 11, 30, 14, 0) do
+      customer = customer_user
+      issue = issue_assigned_to(customer)
+      issue.update_column(:due_date, Date.current)
+      TicketTime.create!(:issue_id => issue.id, :time_begin => Time.current, :time_end => 10.minutes.from_now)
+
+      CustomerIssueDueDateReassignment.call
+
+      assert_equal customer.id, issue.reload.assigned_to_id
+    end
+  end
+
+  def test_customer_assignment_with_empty_ticket_time_is_not_reassigned_today
+    customer = customer_user
+    issue = issue_assigned_to(customer)
+    issue.update_column(:due_date, Date.current)
+    TicketTime.create!(:issue_id => issue.id)
+
+    CustomerIssueDueDateReassignment.call
+
+    assert_equal customer.id, issue.reload.assigned_to_id
+  end
+
   def test_customer_assignment_without_due_date_is_not_reassigned
     customer = customer_user
     issue = issue_assigned_to(customer)

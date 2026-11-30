@@ -5,7 +5,7 @@ class CustomerIssueDueDateReassignment
 
   def call
     overdue_issues.find_each do |issue|
-      reassign(issue)
+      reassign(issue) if deadline_passed?(issue)
     rescue StandardError => e
       Sentry.capture_exception(e)
       Rails.logger.error("CustomerIssueDueDateReassignment failed for issue ##{issue.id}: #{e.class} #{e.message}")
@@ -16,8 +16,20 @@ class CustomerIssueDueDateReassignment
 
   def overdue_issues
     Issue.open.
-      where(:due_date => ...Date.current).
+      where(:due_date => ..Date.current).
       where.not(:assigned_to_id => nil)
+  end
+
+  def deadline_passed?(issue)
+    time_end = TicketTime.where(:issue_id => issue.id).order(:id).first&.time_end
+    if time_end
+      deadline = issue.due_date.in_time_zone.change(
+        :hour => time_end.hour, :min => time_end.min, :sec => time_end.sec
+      )
+      deadline <= Time.current
+    else
+      issue.due_date < Date.current
+    end
   end
 
   def reassign(issue)
