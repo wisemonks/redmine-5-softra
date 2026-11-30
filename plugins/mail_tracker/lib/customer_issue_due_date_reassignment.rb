@@ -23,10 +23,11 @@ class CustomerIssueDueDateReassignment
   def deadline_passed?(issue)
     time_end = TicketTime.where(:issue_id => issue.id).order(:id).first&.time_end
     if time_end
-      deadline = issue.due_date.in_time_zone.change(
-        :hour => time_end.hour, :min => time_end.min, :sec => time_end.sec
+      deadline = Time.local(
+        issue.due_date.year, issue.due_date.month, issue.due_date.day,
+        time_end.hour, time_end.min, time_end.sec
       )
-      deadline <= Time.current
+      deadline <= Time.now
     else
       issue.due_date < Date.current
     end
