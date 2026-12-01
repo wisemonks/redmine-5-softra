@@ -245,10 +245,20 @@ class JournalPatchTest < ActiveSupport::TestCase
     assert_equal customer.id, issue.reload.assigned_to_id
   end
 
-  def test_customer_assignment_due_today_is_not_reassigned
+  def test_customer_assignment_due_today_is_reassigned
     customer = customer_user
     issue = issue_assigned_to(customer)
-    issue.update_column(:due_date, Date.current)
+    issue.update_column(:due_date, Time.now.to_date)
+
+    CustomerIssueDueDateReassignment.call
+
+    assert_equal @admin_user.id, issue.reload.assigned_to_id
+  end
+
+  def test_customer_assignment_due_tomorrow_is_not_reassigned
+    customer = customer_user
+    issue = issue_assigned_to(customer)
+    issue.update_column(:due_date, Time.now.to_date + 1.day)
 
     CustomerIssueDueDateReassignment.call
 
@@ -277,15 +287,41 @@ class JournalPatchTest < ActiveSupport::TestCase
     assert_equal customer.id, issue.reload.assigned_to_id
   end
 
-  def test_customer_assignment_with_empty_ticket_time_is_not_reassigned_today
+  def test_customer_assignment_with_empty_ticket_time_is_reassigned_today
     customer = customer_user
     issue = issue_assigned_to(customer)
-    issue.update_column(:due_date, Date.current)
+    issue.update_column(:due_date, Time.now.to_date)
     TicketTime.create!(:issue_id => issue.id)
 
     CustomerIssueDueDateReassignment.call
 
-    assert_equal customer.id, issue.reload.assigned_to_id
+    assert_equal @admin_user.id, issue.reload.assigned_to_id
+  end
+
+  def test_customer_assignment_after_local_midnight_before_utc_midnight
+    previous_tz = ENV['TZ']
+    ENV['TZ'] = 'Europe/Vilnius'
+
+    Time.use_zone('UTC') do
+      travel_to Time.utc(2026, 11, 30, 23, 5) do
+        customer = customer_user
+        expired_issue, future_issue, date_only_issue = Array.new(3) do
+          issue = issue_assigned_to(customer)
+          issue.update_column(:due_date, Date.new(2026, 12, 1))
+          issue
+        end
+        TicketTime.create!(:issue_id => expired_issue.id, :time_end => '01:00')
+        TicketTime.create!(:issue_id => future_issue.id, :time_end => '01:10')
+
+        CustomerIssueDueDateReassignment.call
+
+        assert_equal @admin_user.id, expired_issue.reload.assigned_to_id
+        assert_equal customer.id, future_issue.reload.assigned_to_id
+        assert_equal @admin_user.id, date_only_issue.reload.assigned_to_id
+      end
+    end
+  ensure
+    ENV['TZ'] = previous_tz
   end
 
   def test_customer_assignment_without_due_date_is_not_reassigned

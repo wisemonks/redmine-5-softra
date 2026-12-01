@@ -16,7 +16,7 @@ class CustomerIssueDueDateReassignment
 
   def overdue_issues
     Issue.open.
-      where(:due_date => ..Date.current).
+      where(:due_date => ..Time.now.to_date).
       where.not(:assigned_to_id => nil)
   end
 
@@ -29,7 +29,7 @@ class CustomerIssueDueDateReassignment
       )
       deadline <= Time.now
     else
-      issue.due_date < Date.current
+      issue.due_date <= Time.now.to_date
     end
   end
 
